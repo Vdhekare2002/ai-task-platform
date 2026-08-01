@@ -37,18 +37,19 @@ jobs:
     name: 🐳 Build & Push Multi-Stage Docker Images
     needs: lint-and-test
     runs-on: ubuntu-latest
-    if: "${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' }}"
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
       - name: Log in to Docker Hub
+        if: "${{ secrets.DOCKER_USERNAME != '' }}"
         uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
       - name: Build & Push Backend Image
+        if: "${{ secrets.DOCKER_USERNAME != '' }}"
         uses: docker/build-push-action@v5
         with:
           context: ./backend
@@ -57,6 +58,7 @@ jobs:
           tags: ${{ secrets.DOCKER_USERNAME }}/ai-task-backend:${{ github.sha }},${{ secrets.DOCKER_USERNAME }}/ai-task-backend:latest
 
       - name: Build & Push Worker Image
+        if: "${{ secrets.DOCKER_USERNAME != '' }}"
         uses: docker/build-push-action@v5
         with:
           context: ./worker
@@ -65,6 +67,7 @@ jobs:
           tags: ${{ secrets.DOCKER_USERNAME }}/ai-task-worker:${{ github.sha }},${{ secrets.DOCKER_USERNAME }}/ai-task-worker:latest
 
       - name: Build & Push Frontend Image
+        if: "${{ secrets.DOCKER_USERNAME != '' }}"
         uses: docker/build-push-action@v5
         with:
           context: ./frontend
@@ -76,9 +79,9 @@ jobs:
     name: 🚀 Update Infra Repo Image Tags for Argo CD
     needs: build-and-push
     runs-on: ubuntu-latest
-    if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
     steps:
       - name: Checkout Infra Repository
+        if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
         uses: actions/checkout@v4
         with:
           repository: 'yourusername/ai-task-platform-infra'
@@ -86,6 +89,7 @@ jobs:
           path: infra
 
       - name: Update Deployment Tags
+        if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
         run: |
           cd infra/k8s
           sed -i "s|image: .*/ai-task-backend:.*|image: ${{ secrets.DOCKER_USERNAME }}/ai-task-backend:${{ github.sha }}|" backend-deployment.yaml
@@ -93,6 +97,7 @@ jobs:
           sed -i "s|image: .*/ai-task-frontend:.*|image: ${{ secrets.DOCKER_USERNAME }}/ai-task-frontend:${{ github.sha }}|" frontend-deployment.yaml
 
       - name: Commit & Push Infra Changes
+        if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
         run: |
           cd infra
           git config user.name "github-actions[bot]"
