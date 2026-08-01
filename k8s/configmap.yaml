@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: platform-config
+  namespace: ai-task-platform
+data:
+  REDIS_HOST: "redis-service"
+  REDIS_PORT: "6379"
+  QUEUE_NAME: "ai_task_queue"
+  PORT: "5000"
