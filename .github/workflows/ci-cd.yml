@@ -20,7 +20,7 @@ jobs:
       - name: Install & Validate Backend
         run: |
           cd backend
-          npm ci
+          npm install
           node -c server.js
 
       - name: Setup Python
@@ -37,6 +37,7 @@ jobs:
     name: 🐳 Build & Push Multi-Stage Docker Images
     needs: lint-and-test
     runs-on: ubuntu-latest
+    if: "${{ secrets.DOCKER_USERNAME != '' && secrets.DOCKER_PASSWORD != '' }}"
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
@@ -75,6 +76,7 @@ jobs:
     name: 🚀 Update Infra Repo Image Tags for Argo CD
     needs: build-and-push
     runs-on: ubuntu-latest
+    if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
     steps:
       - name: Checkout Infra Repository
         uses: actions/checkout@v4
