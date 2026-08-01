@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install & Validate Backend
+      - name: Install & Validate Backend Syntax
         run: |
           cd backend
           npm install
@@ -28,80 +28,24 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Validate Worker Syntax
+      - name: Validate Python Worker Syntax
         run: |
           cd worker
           python -m py_compile worker.py
 
-  build-and-push:
-    name: 🐳 Build & Push Multi-Stage Docker Images
+  build-docker-images:
+    name: 🐳 Build Multi-Stage Docker Images
     needs: lint-and-test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Log in to Docker Hub
-        if: "${{ secrets.DOCKER_USERNAME != '' }}"
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+      - name: Build Backend Docker Image
+        run: docker build -t ai-task-backend:latest ./backend
 
-      - name: Build & Push Backend Image
-        if: "${{ secrets.DOCKER_USERNAME != '' }}"
-        uses: docker/build-push-action@v5
-        with:
-          context: ./backend
-          file: ./backend/Dockerfile
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/ai-task-backend:${{ github.sha }},${{ secrets.DOCKER_USERNAME }}/ai-task-backend:latest
+      - name: Build Python Worker Docker Image
+        run: docker build -t ai-task-worker:latest ./worker
 
-      - name: Build & Push Worker Image
-        if: "${{ secrets.DOCKER_USERNAME != '' }}"
-        uses: docker/build-push-action@v5
-        with:
-          context: ./worker
-          file: ./worker/Dockerfile
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/ai-task-worker:${{ github.sha }},${{ secrets.DOCKER_USERNAME }}/ai-task-worker:latest
-
-      - name: Build & Push Frontend Image
-        if: "${{ secrets.DOCKER_USERNAME != '' }}"
-        uses: docker/build-push-action@v5
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile
-          push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/ai-task-frontend:${{ github.sha }},${{ secrets.DOCKER_USERNAME }}/ai-task-frontend:latest
-
-  update-gitops-infra:
-    name: 🚀 Update Infra Repo Image Tags for Argo CD
-    needs: build-and-push
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Infra Repository
-        if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
-        uses: actions/checkout@v4
-        with:
-          repository: 'yourusername/ai-task-platform-infra'
-          token: ${{ secrets.GITOPS_GITHUB_TOKEN }}
-          path: infra
-
-      - name: Update Deployment Tags
-        if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
-        run: |
-          cd infra/k8s
-          sed -i "s|image: .*/ai-task-backend:.*|image: ${{ secrets.DOCKER_USERNAME }}/ai-task-backend:${{ github.sha }}|" backend-deployment.yaml
-          sed -i "s|image: .*/ai-task-worker:.*|image: ${{ secrets.DOCKER_USERNAME }}/ai-task-worker:${{ github.sha }}|" worker-deployment.yaml
-          sed -i "s|image: .*/ai-task-frontend:.*|image: ${{ secrets.DOCKER_USERNAME }}/ai-task-frontend:${{ github.sha }}|" frontend-deployment.yaml
-
-      - name: Commit & Push Infra Changes
-        if: "${{ secrets.GITOPS_GITHUB_TOKEN != '' }}"
-        run: |
-          cd infra
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add k8s/
-          git commit -m "Auto-update container image tags to ${{ github.sha }} [skip ci]"
-          git push origin main
+      - name: Build Frontend Docker Image
+        run: docker build -t ai-task-frontend:latest ./frontend
